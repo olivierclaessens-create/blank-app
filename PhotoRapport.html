@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>PhotoRapport</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f4f4f7;--white:#fff;--dark:#12122a;
+  --primary:#E85D04;--primary2:#F48C06;
+  --blue:#1565C0;--green:#2E7D32;--red:#C62828;
+  --border:#e0e0e0;--txt:#111;--muted:#777;
+  --card:#fff;--radius:14px;--shadow:0 2px 12px rgba(0,0,0,.09);
+}
+html,body{height:100%;width:100%;background:var(--bg);color:var(--txt);
+  font-family:'Segoe UI',system-ui,sans-serif;overflow-x:hidden;}
+.screen{display:none;flex-direction:column;min-height:100dvh;}
+.screen.on{display:flex;}
+/* TOPBAR */
+.tb{background:var(--dark);padding:13px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;position:sticky;top:0;z-index:100;}
+.tb-logo{width:33px;height:33px;border-radius:9px;background:linear-gradient(135deg,var(--primary),var(--primary2));display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0;}
+.tb h1{font-size:1rem;font-weight:700;color:#fff;flex:1;}
+.tb-sub{font-size:.7rem;color:#aaa;}
+.tb-btn{padding:7px 13px;border:none;border-radius:8px;font-size:.8rem;font-weight:700;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;}
+.tb-btn.out{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.3);}
+.tb-btn.pri{background:var(--primary);color:#fff;}
+/* SCREEN PROJECTS */
+.pb{flex:1;padding:14px;overflow-y:auto;}
+.pb h2{font-size:1.45rem;font-weight:800;margin-bottom:3px;}
+.pb-count{font-size:.83rem;color:var(--muted);margin-bottom:14px;}
+.srch{position:relative;margin-bottom:14px;}
+.srch input{width:100%;padding:10px 14px 10px 36px;border:1.5px solid var(--border);border-radius:10px;background:var(--white);font-size:.88rem;font-family:inherit;outline:none;color:var(--txt);}
+.srch input:focus{border-color:#aaa;}
+.srch-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:.88rem;color:var(--muted);}
+.pgrid{display:flex;flex-direction:column;gap:11px;}
+.pcard{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:15px;cursor:pointer;border:1.5px solid transparent;transition:border-color .15s;}
+.pcard:active{border-color:var(--primary);}
+.pcard-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:7px;}
+.pcard-title{font-size:.97rem;font-weight:700;}
+.pcard-site{font-size:.8rem;color:var(--muted);margin-top:1px;}
+.badge{padding:3px 9px;border-radius:20px;font-size:.7rem;font-weight:700;flex-shrink:0;white-space:nowrap;}
+.badge.ongoing{background:#FFF3E0;color:#E65100;}
+.badge.done{background:#E8F5E9;color:#2E7D32;}
+.pcard-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:.76rem;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;margin-top:3px;}
+.pcard-meta span{display:flex;align-items:center;gap:4px;}
+.pcard-foot{text-align:right;font-size:.76rem;color:var(--primary);font-weight:600;margin-top:7px;}
+.empty{text-align:center;padding:50px 16px;color:var(--muted);}
+.empty .ei{font-size:2.8rem;margin-bottom:10px;}
+.empty p{font-size:.9rem;line-height:1.6;}
+.hidden{display:none!important;}
+.fab{position:fixed;bottom:22px;right:18px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;font-size:1.55rem;border:none;box-shadow:0 4px 16px rgba(232,93,4,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:50;-webkit-tap-highlight-color:transparent;}
+/* SCREEN NEW */
+.fb{flex:1;padding:14px;overflow-y:auto;}
+.fcard{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px;}
+.fcard h2{font-size:1.15rem;font-weight:800;}
+.fcard .fsub{font-size:.8rem;color:var(--muted);}
+.fg{display:flex;flex-direction:column;gap:5px;}
+.fg label{font-size:.8rem;font-weight:600;}
+.fg label .req{color:var(--red);}
+.fg input,.fg textarea,.fg select{padding:10px 12px;border:1.5px solid var(--border);border-radius:9px;font-size:.92rem;font-family:inherit;outline:none;color:var(--txt);background:var(--white);width:100%;}
+.fg input:focus,.fg textarea:focus{border-color:#aaa;}
+.fg textarea{resize:none;min-height:72px;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.btn-cta{width:100%;padding:15px;border:none;border-radius:11px;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;font-size:.97rem;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:7px;}
+.btn-cta:active{opacity:.85;}
+.btn-cta:disabled{background:#ccc;cursor:default;}
+/* SCREEN DETAIL — CAMERA */
+#camSection{background:#000;display:flex;flex-direction:column;flex-shrink:0;position:relative;}
+
+/* Viewfinder : plein écran en portrait, 16:9 en paysage */
+#viewBox{
+  position:relative;overflow:hidden;background:#000;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;width:100%;
+}
+/* Portrait : viewfinder 4:3 (hauteur = 75% de la largeur) */
+#viewBox{height:75vw;}
+/* Paysage : viewfinder toute la hauteur disponible */
+@media(orientation:landscape){
+  #viewBox{height:calc(100dvh - 48px);} /* 48px = topbar */
+}
+
+#video{
+  position:absolute;top:0;left:0;
+  width:100%;height:100%;
+  object-fit:cover;display:block;
+}
+
+/* GPS overlay */
+#gpsOv{
+  position:absolute;bottom:8px;left:8px;right:8px;
+  background:rgba(0,0,0,.58);border-radius:7px;
+  padding:5px 9px;font-size:.7rem;color:#fff;
+  display:flex;align-items:center;gap:5px;z-index:5;
+}
+@media(orientation:landscape){
+  #gpsOv{bottom:auto;top:8px;right:90px;left:8px;}
+}
+#gpsDot{width:6px;height:6px;border-radius:50%;background:#555;flex-shrink:0;}
+#gpsDot.ok{background:#4caf50;}
+#gpsDot.err{background:#f44336;}
+
+/* ── BARRE DÉCLENCHEUR PORTRAIT : en bas, centré ── */
+#sBar{
+  background:#0c0c0c;
+  padding:12px 20px;
+  display:flex;align-items:center;justify-content:center;
+  gap:24px;
+  flex-shrink:0;
+}
+/* ── BARRE DÉCLENCHEUR PAYSAGE : colonne fixe à droite, par-dessus le viewfinder ── */
+@media(orientation:landscape){
+  #sBar{
+    position:absolute;
+    right:0;top:0;bottom:0;
+    width:80px;
+    background:rgba(0,0,0,.55);
+    flex-direction:column;
+    justify-content:center;
+    padding:0;
+    gap:20px;
+    backdrop-filter:blur(4px);
+    z-index:10;
+  }
+}
+
+#sBtn{
+  width:70px;height:70px;border-radius:50%;
+  background:transparent;border:5px solid #fff;
+  position:relative;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;flex-shrink:0;
+}
+#sBtn::after{content:'';position:absolute;inset:6px;background:#fff;border-radius:50%;transition:background .1s;}
+#sBtn:active{transform:scale(.88);}
+#sBtn:active::after{background:#bbb;}
+@media(orientation:landscape){
+  #sBtn{width:58px;height:58px;}
+}
+
+.ss{display:flex;flex-direction:column;align-items:center;gap:4px;}
+#btnRet{
+  padding:7px 10px;border:1.5px solid #555;border-radius:8px;
+  background:transparent;color:#aaa;font-size:.68rem;
+  cursor:pointer;font-family:inherit;display:none;
+  white-space:nowrap;
+}
+@media(orientation:landscape){
+  #btnRet{writing-mode:initial;font-size:.62rem;padding:6px 8px;}
+}
+.sh{font-size:.65rem;color:#555;text-align:center;}
+
+/* Aperçu après capture */
+#prevBox{
+  background:#111;padding:11px 14px;
+  display:none;flex-direction:column;gap:9px;flex-shrink:0;
+}
+@media(orientation:landscape){
+  #prevBox{
+    position:absolute;bottom:0;left:0;right:80px;
+    background:rgba(17,17,17,.92);
+    backdrop-filter:blur(6px);
+    z-index:10;
+  }
+}
+#prevImg{width:100%;max-height:22vh;object-fit:contain;border-radius:7px;}
+@media(orientation:landscape){
+  #prevImg{max-height:28vh;}
+}
+#prevGps{font-size:.72rem;color:#777;display:flex;align-items:center;gap:5px;}
+#prevNote{
+  width:100%;padding:9px 11px;
+  background:#1a1a1a;color:#eee;
+  border:1.5px solid #2a2a2a;border-radius:9px;
+  font-size:.88rem;font-family:inherit;
+  resize:none;min-height:56px;outline:none;
+}
+#prevNote::placeholder{color:#444;}
+#prevAct{display:flex;gap:9px;}
+.btn-ok{flex:2;padding:13px;border:none;border-radius:10px;background:var(--green);color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.btn-ok:active{opacity:.8;}
+.btn-rk{flex:1;padding:13px;border:none;border-radius:10px;background:#2a2a2a;color:#bbb;font-size:.9rem;font-weight:700;cursor:pointer;font-family:inherit;}
+/* DETAIL BODY */
+.db{flex:1;overflow-y:auto;padding:14px;}
+.dmeta{background:var(--white);border-radius:11px;padding:13px;margin-bottom:13px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:9px;font-size:.78rem;color:var(--muted);}
+.dmeta span{display:flex;align-items:center;gap:4px;}
+.dmeta strong{color:var(--txt);}
+.mapsec{background:var(--white);border-radius:11px;overflow:hidden;margin-bottom:13px;box-shadow:var(--shadow);}
+.mapsec h3{padding:11px 13px 0;font-size:.88rem;font-weight:700;display:flex;align-items:center;gap:6px;}
+#lmap{height:210px;width:100%;}
+.mapcap{padding:5px 13px 9px;font-size:.7rem;color:var(--muted);font-style:italic;}
+.phsec h3{font-size:.88rem;font-weight:700;margin-bottom:9px;display:flex;align-items:center;gap:6px;}
+.phgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.phcard{background:var(--white);border-radius:10px;overflow:hidden;box-shadow:var(--shadow);position:relative;}
+.phcard img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;}
+.phcard.php img{aspect-ratio:3/4;}
+.phnum{position:absolute;top:5px;left:5px;width:25px;height:25px;border-radius:50%;background:var(--primary);color:#fff;font-size:.72rem;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.phdel{position:absolute;top:5px;right:5px;width:25px;height:25px;border-radius:50%;background:rgba(0,0,0,.65);border:none;color:#fff;font-size:.76rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.phgpsb{position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,.6);color:#fff;font-size:.6rem;border-radius:4px;padding:2px 5px;}
+.phinfo{padding:6px 8px;}
+.phnote{font-size:.75rem;color:var(--txt);line-height:1.3;}
+.phcat{display:inline-block;margin-top:3px;padding:2px 7px;border-radius:20px;font-size:.66rem;font-weight:700;background:#FFF3E0;color:#E65100;}
+/* FOOTER */
+.df{padding:11px 14px calc(11px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--white);flex-shrink:0;}
+.bgen{width:100%;padding:15px;border:none;border-radius:11px;background:linear-gradient(135deg,var(--blue),#1976D2);color:#fff;font-size:.97rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.bgen:active{opacity:.8;}
+.bgen:disabled{background:#ccc;cursor:default;}
+.bstatus{width:100%;padding:11px;border:1.5px solid #c5d5f0;border-radius:9px;background:#f0f4ff;color:var(--blue);font-size:.85rem;font-weight:700;cursor:pointer;font-family:inherit;}
+/* TOAST */
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:rgba(15,15,15,.96);border:1px solid #333;border-radius:9px;padding:8px 17px;font-size:.84rem;color:#fff;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9999;white-space:nowrap;}
+#toast.on{opacity:1;}
+/* MODAL */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:none;align-items:flex-end;justify-content:center;}
+#modal.on{display:flex;}
+#mbox{background:var(--white);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px;}
+#mbox h3{font-size:1rem;font-weight:700;margin-bottom:5px;}
+#mbox p{font-size:.84rem;color:var(--muted);margin-bottom:16px;line-height:1.5;}
+.mbts{display:flex;gap:9px;}
+.mbts button{flex:1;padding:13px;border:none;border-radius:10px;font-size:.92rem;font-weight:700;cursor:pointer;font-family:inherit;}
+#mconf{background:var(--red);color:#fff;}
+#mcanc{background:#efefef;color:var(--txt);}
+#snapCanvas{display:none;}
+</style>
+</head>
+<body>
+
+<!-- ══ S1: PROJETS ══ -->
+<div id="s1" class="screen on">
+  <div class="tb">
+    <div class="tb-logo">📷</div>
+    <div style="flex:1">
+      <div style="color:#fff;font-size:1rem;font-weight:700;">PhotoRapport</div>
+      <div class="tb-sub">Rapports de visite terrain</div>
+    </div>
+  </div>
+  <div class="pb">
+    <h2>Mes visites</h2>
+    <div class="pb-count" id="pCount">0 rapport</div>
+    <div class="srch"><span class="srch-ico">🔍</span><input type="search" id="srchInp" placeholder="Rechercher une visite…" oninput="renderProjects()"></div>
+    <div class="pgrid" id="pGrid"></div>
+    <div class="empty hidden" id="pEmpty"><div class="ei">📋</div><p>Aucune visite.<br>Appuyez sur <strong>+</strong> pour commencer.</p></div>
+  </div>
+  <button class="fab" onclick="goNew()">+</button>
+</div>
+
+<!-- ══ S2: NOUVELLE VISITE ══ -->
+<div id="s2" class="screen">
+  <div class="tb">
+    <button class="tb-btn out" onclick="goS1()">← Retour</button>
+    <div style="flex:1;padding-left:8px;color:#fff;font-size:.97rem;font-weight:700;">Nouvelle visite</div>
+  </div>
+  <div class="fb">
+    <div class="fcard">
+      <div><h2>Nouvelle visite</h2><div class="fsub">Renseignez les informations puis ajoutez vos photos.</div></div>
+      <div class="fg"><label>Titre de la visite <span class="req">*</span></label><input type="text" id="fTi" placeholder="Ex: Inspection chantier Phase 2"></div>
+      <div class="fg"><label>Nom du site <span class="req">*</span></label><input type="text" id="fSi" placeholder="Ex: Résidence Les Ormes, Toulouse"></div>
+      <div class="frow">
+        <div class="fg"><label>Date <span class="req">*</span></label><input type="date" id="fDa"></div>
+        <div class="fg"><label>Inspecteur</label><input type="text" id="fIn" placeholder="Nom"></div>
+      </div>
+      <div class="fg"><label>Description</label><textarea id="fDe" placeholder="Notes complémentaires…"></textarea></div>
+      <button class="btn-cta" onclick="createProj()"><span>→</span> Continuer vers les photos</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ S3: DÉTAIL / CAMÉRA ══ -->
+<div id="s3" class="screen">
+  <div class="tb">
+    <button class="tb-btn out" onclick="goS1()">← Tableau de bord</button>
+    <div id="dTitle" style="flex:1;padding-left:8px;color:#fff;font-size:.9rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+    <button class="tb-btn out" style="font-size:.73rem;padding:7px 10px;" onclick="doPrint()">🖨 Imprimer</button>
+  </div>
+
+  <div id="camSection">
+    <div id="viewBox">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="snapCanvas"></canvas>
+      <div id="gpsOv"><div id="gpsDot"></div><span id="gpsT">GPS : initialisation…</span></div>
+    </div>
+    <div id="sBar">
+      <div class="ss"></div>
+      <button id="sBtn" onclick="doCapture()"></button>
+      <div class="ss"><button id="btnRet" onclick="doRetake()">🔄 Reprendre</button></div>
+    </div>
+    <div id="prevBox">
+      <img id="prevImg" src="" alt="">
+      <div id="prevGps"><span>📍</span><span id="prevGpsT">—</span></div>
+      <textarea id="prevNote" placeholder="Décrivez l'observation (anomalie, matériau, localisation…)" rows="3"></textarea>
+      <div id="prevAct">
+        <button class="btn-ok" onclick="acceptPhoto()">✅ Valider la photo</button>
+        <button class="btn-rk" onclick="doRetake()">🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="db">
+    <div class="dmeta" id="dMeta"></div>
+    <div class="mapsec" id="mapSec">
+      <h3>📍 Vue aérienne — Localisation des photos</h3>
+      <div id="lmap"></div>
+      <div class="mapcap">Les numéros correspondent aux numéros des photos. Vue satellite via GPS.</div>
+    </div>
+    <div class="phsec">
+      <h3>📸 Photos du rapport (<span id="phCount">0</span>)</h3>
+      <div class="phgrid" id="phGrid"></div>
+      <div class="empty hidden" id="phEmpty"><div class="ei">📷</div><p>Aucune photo.<br>Prenez une photo ci-dessus.</p></div>
+    </div>
+  </div>
+
+  <div class="df">
+    <button class="bgen" id="btnGen" onclick="genWord()" disabled>📄 Générer le rapport Word</button>
+    <button class="bstatus" id="btnStat" onclick="togStatus()">Marquer comme terminé ✓</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="modal"><div id="mbox"><h3 id="mTi">Confirmer</h3><p id="mTx"></p><div class="mbts"><button id="mconf">Supprimer</button><button id="mcanc" onclick="closeModal()">Annuler</button></div></div></div>
+
+<script>
+/* ── STORAGE ── */
+function load(){try{return JSON.parse(localStorage.getItem('pr2')||'[]');}catch(e){return[];}}
+function save(){localStorage.setItem('pr2',JSON.stringify(projects));}
+var projects=load(), curId=null, lmap=null, cam=null;
+var _gps=null, _b64=null, _cgps=null, _captMode='l', _mcb=null, _tt=null;
+
+/* ── SCREENS ── */
+function show(id){['s1','s2','s3'].forEach(function(s){document.getElementById(s).classList.remove('on');});document.getElementById(id).classList.add('on');}
+function goS1(){stopCam();show('s1');renderProjects();}
+function goNew(){document.getElementById('fDa').value=new Date().toISOString().slice(0,10);['fTi','fSi','fIn','fDe'].forEach(function(id){document.getElementById(id).value='';});show('s2');}
+function goDetail(id){
+  curId=id;var p=proj();
+  document.getElementById('dTitle').textContent=p.title;
+  renderMeta();renderPhotos();renderMap();updateFooter();
+  show('s3');startCam();resetPrev();
+}
+function proj(id){return projects.find(function(p){return p.id===(id||curId);});}
+
+/* ── PROJECTS ── */
+function createProj(){
+  var ti=document.getElementById('fTi').value.trim();
+  var si=document.getElementById('fSi').value.trim();
+  if(!ti){toast('⚠️ Titre obligatoire');return;}
+  if(!si){toast('⚠️ Nom du site obligatoire');return;}
+  var p={id:'p'+Date.now(),title:ti,site:si,date:document.getElementById('fDa').value,
+    inspector:document.getElementById('fIn').value.trim(),desc:document.getElementById('fDe').value.trim(),
+    status:'ongoing',photos:[],created:Date.now()};
+  projects.unshift(p);save();goDetail(p.id);
+}
+function renderProjects(){
+  var q=document.getElementById('srchInp').value.toLowerCase();
+  var list=projects.filter(function(p){return !q||p.title.toLowerCase().includes(q)||p.site.toLowerCase().includes(q);});
+  var g=document.getElementById('pGrid'),em=document.getElementById('pEmpty');
+  var n=projects.length;
+  document.getElementById('pCount').textContent=n===0?'Aucun rapport':n+' rapport'+(n>1?'s':'')+' de visite';
+  g.innerHTML='';
+  if(!list.length){em.classList.remove('hidden');return;}
+  em.classList.add('hidden');
+  list.forEach(function(p){
+    var d=document.createElement('div');d.className='pcard';d.onclick=function(){goDetail(p.id);};
+    var df=p.date?new Date(p.date).toLocaleDateString('fr-BE',{day:'numeric',month:'short',year:'numeric'}):'—';
+    var bk=p.status==='done'?'<span class="badge done">Terminé</span>':'<span class="badge ongoing">En cours</span>';
+    d.innerHTML='<div class="pcard-top"><div><div class="pcard-title">'+eh(p.title)+'</div><div class="pcard-site">'+eh(p.site)+'</div></div>'+bk+'</div>'+
+      '<div class="pcard-meta"><span>📅 '+df+'</span>'+(p.inspector?'<span>👤 '+eh(p.inspector)+'</span>':'')+
+      '<span>📷 '+p.photos.length+' photo'+(p.photos.length>1?'s':'')+'</span></div>'+
+      '<div class="pcard-foot">Voir le rapport →</div>';
+    g.appendChild(d);
+  });
+}
+function togStatus(){
+  var p=proj();p.status=p.status==='done'?'ongoing':'done';save();updateFooter();renderMeta();
+  toast(p.status==='done'?'✅ Visite terminée':'🔄 Visite remise en cours');
+}
+function updateFooter(){
+  var p=proj();
+  document.getElementById('btnGen').disabled=!p.photos.length;
+  document.getElementById('btnStat').textContent=p.status==='done'?'↩ Remettre en cours':'Marquer comme terminé ✓';
+}
+function renderMeta(){
+  var p=proj();
+  var df=p.date?new Date(p.date).toLocaleDateString('fr-BE',{day:'numeric',month:'long',year:'numeric'}):'—';
+  var bk=p.status==='done'?'<span class="badge done">Terminé</span>':'<span class="badge ongoing">En cours</span>';
+  var h='<span>📍 <strong>'+eh(p.site)+'</strong></span><span>📅 '+df+'</span>'+
+    (p.inspector?'<span>👤 '+eh(p.inspector)+'</span>':'')+
+    '<span>📷 <strong>'+p.photos.length+'</strong> photo(s)</span>'+bk;
+  if(p.desc)h+='<div style="width:100%;color:var(--txt);font-size:.8rem;line-height:1.5;">'+eh(p.desc)+'</div>';
+  document.getElementById('dMeta').innerHTML=h;
+}
+
+/* ── LEAFLET MAP ── */
+function renderMap(){
+  var p=proj();
+  var geo=p.photos.filter(function(ph){return ph.lat&&ph.lon;});
+  var ms=document.getElementById('mapSec');
+  if(lmap){lmap.remove();lmap=null;}
+  if(!geo.length){ms.style.display='none';return;}
+  ms.style.display='block';
+  lmap=L.map('lmap',{zoomControl:true,attributionControl:true});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {attribution:'© Esri World Imagery',maxZoom:19}).addTo(lmap);
+  geo.forEach(function(ph){
+    var num=p.photos.indexOf(ph)+1;
+    var icon=L.divIcon({className:'',
+      html:'<div style="width:28px;height:28px;border-radius:50%;background:#E85D04;color:#fff;font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)">'+num+'</div>',
+      iconSize:[28,28],iconAnchor:[14,14]});
+    L.marker([ph.lat,ph.lon],{icon:icon}).addTo(lmap).bindPopup('<b>Photo '+num+'</b><br>'+eh(ph.note||''));
+  });
+  if(geo.length===1)lmap.setView([geo[0].lat,geo[0].lon],18);
+  else lmap.fitBounds(L.latLngBounds(geo.map(function(p){return[p.lat,p.lon];})),{padding:[20,20]});
+}
+
+/* ── PHOTOS ── */
+function renderPhotos(){
+  var p=proj();
+  var g=document.getElementById('phGrid'),em=document.getElementById('phEmpty');
+  document.getElementById('phCount').textContent=p.photos.length;
+  document.getElementById('btnGen').disabled=!p.photos.length;
+  g.innerHTML='';
+  if(!p.photos.length){em.classList.remove('hidden');return;}
+  em.classList.add('hidden');
+  p.photos.forEach(function(ph,i){
+    var d=document.createElement('div');
+    d.className='phcard'+(ph.mode==='p'?' php':'');
+    var gs=(ph.lat&&ph.lon)?ph.lat.toFixed(5)+', '+ph.lon.toFixed(5):'';
+    d.innerHTML='<img src="'+ph.b64+'" alt="" loading="lazy">'+
+      '<div class="phnum">'+(i+1)+'</div>'+
+      '<button class="phdel" onclick="delPhoto(\''+ph.id+'\')">✕</button>'+
+      (gs?'<div class="phgpsb">'+gs+'</div>':'')+
+      '<div class="phinfo"><div class="phnote">'+eh(ph.note||'RAS')+'</div><span class="phcat">Général</span></div>';
+    g.appendChild(d);
+  });
+}
+function delPhoto(pid){
+  openModal('Supprimer la photo ?','Cette action est irréversible.',function(){
+    var p=proj();p.photos=p.photos.filter(function(ph){return ph.id!==pid;});save();
+    renderPhotos();renderMeta();renderMap();updateFooter();toast('🗑 Photo supprimée');
+  });
+}
+
+/* ── CAMERA ── */
+function startCam(){
+  if(cam)return;
+  var v=document.getElementById('video');
+  /* On ne force pas de résolution : le capteur livre ce qu'il veut.
+     En portrait le flux sera portrait, en paysage il sera paysage. */
+  navigator.mediaDevices.getUserMedia({
+    video:{facingMode:{exact:'environment'}},audio:false
+  }).catch(function(){
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+  }).catch(function(){
+    return navigator.mediaDevices.getUserMedia({video:true,audio:false});
+  }).then(function(s){cam=s;v.srcObject=s;})
+  .catch(function(e){document.getElementById('gpsT').textContent='❌ Caméra : '+e.message;});
+}
+function stopCam(){
+  if(cam){cam.getTracks().forEach(function(t){t.stop();});cam=null;}
+  var v=document.getElementById('video');if(v)v.srcObject=null;
+}
+
+function doCapture(){
+  var v=document.getElementById('video'),cv=document.getElementById('snapCanvas');
+  var vw=v.videoWidth||1280,vh=v.videoHeight||720;
+  /* Copie directe des pixels — l'orientation correspond à l'orientation physique du téléphone.
+     Portrait tenu → flux portrait (vw<vh) → image portrait.
+     Paysage tenu  → flux paysage (vw>vh) → image paysage.
+     Pas de rotation artificielle. Simple et fiable. */
+  cv.width=vw; cv.height=vh;
+  cv.getContext('2d').drawImage(v,0,0,vw,vh);
+
+  /* Réduire à max 1920px côté le plus long */
+  var mx=1920, ls=Math.max(vw,vh);
+  if(ls>mx){
+    var tmp=document.createElement('canvas'),sc=mx/ls;
+    tmp.width=Math.round(vw*sc);tmp.height=Math.round(vh*sc);
+    tmp.getContext('2d').drawImage(cv,0,0,tmp.width,tmp.height);
+    _b64=tmp.toDataURL('image/jpeg',.85);
+  } else {
+    _b64=cv.toDataURL('image/jpeg',.85);
+  }
+  /* Stocker le mode pour l'affichage dans le rapport (portrait si vw<vh) */
+  _captMode=(vw<=vh)?'p':'l';
+  _cgps=_gps?{lat:_gps.lat,lon:_gps.lon}:null;
+  document.getElementById('prevImg').src=_b64;
+  document.getElementById('prevGpsT').textContent=_cgps?_cgps.lat.toFixed(5)+', '+_cgps.lon.toFixed(5):'Non disponible';
+  document.getElementById('prevNote').value='';
+  document.getElementById('prevBox').style.display='flex';
+  document.getElementById('btnRet').style.display='inline-block';
+}
+function acceptPhoto(){
+  var p=proj(),note=document.getElementById('prevNote').value.trim()||'RAS';
+  p.photos.push({id:'ph'+Date.now(),b64:_b64,note:note,
+    date:new Date().toLocaleDateString('fr-BE')+' '+new Date().toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'}),
+    lat:_cgps?_cgps.lat:null,lon:_cgps?_cgps.lon:null,mode:_captMode});
+  save();toast('✅ Photo '+p.photos.length+' sauvegardée');
+  renderPhotos();renderMeta();renderMap();updateFooter();
+  resetPrev();_b64=null;_cgps=null;
+}
+function doRetake(){resetPrev();_b64=null;_cgps=null;}
+function resetPrev(){document.getElementById('prevBox').style.display='none';document.getElementById('btnRet').style.display='none';}
+
+/* ── GPS ── */
+if(navigator.geolocation){
+  navigator.geolocation.watchPosition(
+    function(p){_gps={lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy)};
+      document.getElementById('gpsDot').className='ok';
+      document.getElementById('gpsT').textContent='📍 '+_gps.lat.toFixed(5)+', '+_gps.lon.toFixed(5)+' (±'+_gps.acc+'m)';},
+    function(e){document.getElementById('gpsDot').className='err';document.getElementById('gpsT').textContent='⚠️ GPS : '+e.message;},
+    {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}else{document.getElementById('gpsT').textContent='GPS non disponible';document.getElementById('gpsDot').className='err';}
+
+/* ── PRINT ── */
+function doPrint(){
+  var p=proj();if(!p)return;
+  var df=p.date?new Date(p.date).toLocaleDateString('fr-BE',{day:'numeric',month:'long',year:'numeric'}):'—';
+  var phs=p.photos.map(function(ph,i){
+    var gs=(ph.lat&&ph.lon)?ph.lat.toFixed(5)+', '+ph.lon.toFixed(5):'—';
+    return '<div style="break-inside:avoid;border:1px solid #eee;border-radius:8px;padding:10px;margin-bottom:10px;display:flex;gap:10px;">'+
+      '<img src="'+ph.b64+'" style="width:180px;height:'+(ph.mode==='p'?'240':'120')+'px;object-fit:cover;border-radius:6px;flex-shrink:0">'+
+      '<div><div style="font-weight:700;color:#E85D04;font-size:.9rem;">Photo '+(i+1)+'</div>'+
+      '<div style="font-size:.78rem;color:#666;margin:3px 0;">'+ph.date+'</div>'+
+      '<div style="font-size:.72rem;color:#999;">📍 '+gs+'</div>'+
+      '<div style="margin-top:7px;font-size:.85rem;">'+eh(ph.note)+'</div></div></div>';
+  }).join('');
+  var w=window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Rapport</title><style>body{font-family:Arial,sans-serif;padding:20px;max-width:900px;margin:0 auto;}h1{color:#C62828;font-size:1.5rem;}h2{color:#1565C0;border-bottom:2px solid #1565C0;padding-bottom:5px;margin:18px 0 10px;}</style></head><body>'+
+    '<h1>RAPPORT PHOTOGRAPHIQUE DE TERRAIN</h1><h2>'+eh(p.title)+'</h2>'+
+    '<p>Site : <strong>'+eh(p.site)+'</strong> | Date : '+df+(p.inspector?' | Inspecteur : '+eh(p.inspector):'')+' | '+p.photos.length+' photo(s)</p>'+
+    (p.desc?'<p><em>'+eh(p.desc)+'</em></p>':'')+
+    '<h2>Photos ('+p.photos.length+')</h2>'+phs+'</body></html>');
+  w.document.close();w.print();
+}
+
+/* ── WORD ── */
+async function genWord(){
+  var p=proj();if(!p||!p.photos.length)return;
+  var btn=document.getElementById('btnGen');btn.disabled=true;btn.textContent='⏳ Génération…';
+  try{
+    var D=window.docx;if(!D)throw new Error('docx non chargé');
+    var ch=[],now=new Date();
+    var ds=now.toLocaleDateString('fr-BE')+' '+now.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'});
+    var df=p.date?new Date(p.date).toLocaleDateString('fr-BE',{day:'numeric',month:'long',year:'numeric'}):'—';
+    // Titre
+    ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:80},children:[new D.TextRun({text:'RAPPORT PHOTOGRAPHIQUE DE TERRAIN',bold:true,size:36,color:'C62828'})]}));
+    ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:60},children:[new D.TextRun({text:p.title,bold:true,size:28,color:'12122a'})]}));
+    ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:60},children:[new D.TextRun({text:'Site : '+p.site,size:22,color:'444444'})]}));
+    ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:300},children:[new D.TextRun({text:'Date : '+df+(p.inspector?' — Inspecteur : '+p.inspector:'')+' — '+p.photos.length+' photo(s)',size:19,color:'666666'})]}));
+    if(p.desc)ch.push(new D.Paragraph({spacing:{after:260},children:[new D.TextRun({text:'Notes : '+p.desc,size:19,italics:true,color:'555555'})]}));
+    // Carte
+    ch.push(new D.Paragraph({spacing:{before:200,after:130},border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:'1565C0',space:4}},children:[new D.TextRun({text:'PLAN DE SITUATION — VUE AÉRIENNE',bold:true,size:26,color:'1565C0'})]}));
+    var geo=p.photos.filter(function(ph){return ph.lat&&ph.lon;});
+    if(geo.length){
+      /* ── Construire l'image de carte sur un canvas OffscreenCanvas ou <canvas> normal.
+         On utilise l'API Esri World Imagery (tiles) : on calcule la tuile centrale,
+         on dessine 3×3 tuiles sur un canvas, puis on superpose les marqueurs numérotés. ── */
+      try {
+        var mapImgBytes = await buildMapImage(geo, p.photos);
+        if(mapImgBytes){
+          /* Carte pleine largeur (630 pts ≈ toute la largeur de la page A4 avec marges 1cm)
+             Ratio canvas 7:5 → 630 × 450 pts */
+          ch.push(new D.Paragraph({
+            alignment:D.AlignmentType.CENTER,spacing:{before:120,after:80},
+            children:[new D.ImageRun({data:mapImgBytes,transformation:{width:630,height:450},type:'png'})]
+          }));
+          ch.push(new D.Paragraph({
+            alignment:D.AlignmentType.CENTER,spacing:{after:240},
+            children:[new D.TextRun({text:'Vue satellite Esri World Imagery — zoom maximal sur la zone — numéros = photos ci-dessous',italics:true,size:15,color:'888888'})]
+          }));
+        }
+      } catch(mapErr){ console.warn('carte word:',mapErr); }
+      // Tableau GPS
+      ch.push(new D.Paragraph({spacing:{before:120,after:90},children:[new D.TextRun({text:'Coordonnées GPS des photos',bold:true,size:20})]}));
+      var rows=[new D.TableRow({tableHeader:true,children:[mkC('N°',1,'8%'),mkC('Latitude',1,'22%'),mkC('Longitude',1,'22%'),mkC('Date',1,'20%'),mkC('Observation',1,'28%')]})];
+      geo.forEach(function(ph){
+        var n=p.photos.indexOf(ph)+1;
+        rows.push(new D.TableRow({children:[mkC(''+n,0,'8%'),mkC(ph.lat.toFixed(6),0,'22%'),mkC(ph.lon.toFixed(6),0,'22%'),mkC(ph.date,0,'20%'),mkC(ph.note,0,'28%')]}));
+      });
+      ch.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:rows}));
+      ch.push(new D.Paragraph({spacing:{after:300}}));
+    }else{
+      ch.push(new D.Paragraph({spacing:{after:200},children:[new D.TextRun({text:'ℹ️ Carte non disponible (photos sans GPS).',italics:true,size:18,color:'888888'})]}));
+    }
+    // Photos
+    ch.push(new D.Paragraph({children:[new D.PageBreak()]}));
+    ch.push(new D.Paragraph({spacing:{after:180},border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:'1565C0',space:4}},children:[new D.TextRun({text:'PHOTOS DU RAPPORT ('+p.photos.length+')',bold:true,size:26,color:'1565C0'})]}));
+    ch.push(new D.Paragraph({spacing:{after:140}}));
+    for(var i=0;i<p.photos.length;i+=2){
+      var cells=[];
+      for(var j=i;j<Math.min(i+2,p.photos.length);j++){
+        var ph=p.photos[j],bytes=b64b(ph.b64.split(',')[1]);
+        var gs2=(ph.lat&&ph.lon)?ph.lat.toFixed(5)+', '+ph.lon.toFixed(5):'N/A';
+        var iw=ph.mode==='p'?155:235,ih=ph.mode==='p'?207:157;
+        cells.push(new D.TableCell({width:{size:50,type:D.WidthType.PERCENTAGE},margins:{top:55,bottom:55,left:75,right:75},
+          borders:{top:{style:D.BorderStyle.SINGLE,size:1,color:'EEEEEE'},bottom:{style:D.BorderStyle.SINGLE,size:1,color:'EEEEEE'},left:{style:D.BorderStyle.SINGLE,size:1,color:'EEEEEE'},right:{style:D.BorderStyle.SINGLE,size:1,color:'EEEEEE'}},
+          children:[
+            new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:35,after:45},children:[new D.ImageRun({data:bytes,transformation:{width:iw,height:ih},type:'jpg'})]}),
+            new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:16},children:[new D.TextRun({text:'Photo '+(j+1),bold:true,size:20,color:'E85D04'})]}),
+            new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:12},children:[new D.TextRun({text:ph.date,size:15,color:'666666'})]}),
+            new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{after:12},children:[new D.TextRun({text:'GPS: '+gs2,size:14,color:'999999'})]}),
+            new D.Paragraph({alignment:D.AlignmentType.CENTER,spacing:{before:18,after:45},children:[new D.TextRun({text:ph.note,size:17})]})
+          ]}));
+      }
+      if(cells.length===1)cells.push(new D.TableCell({width:{size:50,type:D.WidthType.PERCENTAGE},borders:{top:{style:D.BorderStyle.NONE},bottom:{style:D.BorderStyle.NONE},left:{style:D.BorderStyle.NONE},right:{style:D.BorderStyle.NONE}},children:[new D.Paragraph({text:''})]}));
+      ch.push(new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[new D.TableRow({children:cells})]}));
+      ch.push(new D.Paragraph({spacing:{after:150}}));
+    }
+    var doc=new D.Document({sections:[{properties:{page:{margin:{top:720,bottom:720,left:720,right:720}}},children:ch}]});
+    var blob=await D.Packer.toBlob(doc);
+    var fn='Rapport_'+p.title.replace(/[^a-zA-Z0-9]/g,'_')+'_'+ds.replace(/[\s:\/]/g,'-')+'.docx';
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href);},5000);
+    toast('✅ Rapport téléchargé !');
+  }catch(e){toast('❌ Erreur : '+e.message);console.error(e);}
+  btn.disabled=!proj().photos.length;btn.textContent='📄 Générer le rapport Word';
+}
+/* ── CONSTRUCTION CARTE POUR WORD ──────────────────────────────────────────
+   Dessine des tuiles satellite Esri + marqueurs numérotés sur un canvas,
+   retourne un Uint8Array PNG prêt pour ImageRun docx.
+   Pas de clé API nécessaire (Esri World Imagery est libre de droits pour usage non-commercial).
+─────────────────────────────────────────────────────────────────────────── */
+async function buildMapImage(geoPhotos, allPhotos){
+  /* ── Paramètres canvas : 7×5 tuiles à 256px = 1792×1280px, ratio ~1.4:1 ── */
+  var TILE=256, COLS=7, ROWS=5;
+  var W=TILE*COLS, H=TILE*ROWS; // 1792 × 1280
+
+  /* ── Fonctions de projection Mercator Web ── */
+  function lon2px(lon,z){ return (lon+180)/360*Math.pow(2,z)*TILE; }
+  function lat2px(lat,z){
+    var s=Math.sin(lat*Math.PI/180);
+    return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*Math.pow(2,z)*TILE;
+  }
+
+  /* ── Coordonnées des photos ── */
+  var lats=geoPhotos.map(function(p){return p.lat;});
+  var lons=geoPhotos.map(function(p){return p.lon;});
+  var latMin=Math.min.apply(null,lats), latMax=Math.max.apply(null,lats);
+  var lonMin=Math.min.apply(null,lons), lonMax=Math.max.apply(null,lons);
+  var cLat=(latMin+latMax)/2, cLon=(lonMin+lonMax)/2;
+
+  /* ── Chercher le zoom MAXIMAL où tous les points tiennent avec marge de 15% ── */
+  var zoom=19; // Esri supporte jusqu'à z=19/20
+  if(geoPhotos.length>1){
+    for(var z=19;z>=1;z--){
+      var dxPx=Math.abs(lon2px(lonMax,z)-lon2px(lonMin,z));
+      var dyPx=Math.abs(lat2px(latMin,z)-lat2px(latMax,z));
+      /* Les points doivent tenir dans 70% de la canvas (15% de marge de chaque côté) */
+      if(dxPx<=W*0.70 && dyPx<=H*0.70){ zoom=z; break; }
+    }
+  }
+  /* Pour 1 seul point : zoom 19 (max détail) */
+
+  /* ── Centre en pixels à ce zoom ── */
+  var cxPx=lon2px(cLon,zoom), cyPx=lat2px(cLat,zoom);
+
+  /* ── Tuile centrale et offset sub-pixel pour centrage précis ── */
+  var cTileX=Math.floor(cxPx/TILE), cTileY=Math.floor(cyPx/TILE);
+  /* Décalage pour centrer exactement cxPx/cyPx au milieu du canvas */
+  var offX=Math.round(W/2 - cxPx + cTileX*TILE - Math.floor(COLS/2)*TILE);
+  /* Simplifié : origine = pixel world de la tuile coin haut-gauche du canvas */
+  var originTileX=cTileX-Math.floor(COLS/2);
+  var originTileY=cTileY-Math.floor(ROWS/2);
+  /* Sub-pixel offset pour que le centre géo soit exactement au centre du canvas */
+  var subOffX=Math.round(W/2-(cxPx-originTileX*TILE));
+  var subOffY=Math.round(H/2-(cyPx-originTileY*TILE));
+
+  /* ── Canvas ── */
+  var cv=document.createElement('canvas');
+  cv.width=W+Math.abs(subOffX)*2;   // légèrement plus grand pour absorber l'offset
+  cv.height=H+Math.abs(subOffY)*2;
+  var ctx=cv.getContext('2d');
+  ctx.fillStyle='#1a1a2e';
+  ctx.fillRect(0,0,cv.width,cv.height);
+
+  var maxTiles=Math.pow(2,zoom);
+
+  /* ── Charger et dessiner les tuiles en parallèle ── */
+  var tileJobs=[];
+  for(var ry=-Math.floor(ROWS/2)-1;ry<=Math.floor(ROWS/2)+1;ry++){
+    for(var rx=-Math.floor(COLS/2)-1;rx<=Math.floor(COLS/2)+1;rx++){
+      (function(rx,ry){
+        var tx=((cTileX+rx)%maxTiles+maxTiles)%maxTiles;
+        var ty=cTileY+ry;
+        if(ty<0||ty>=maxTiles)return;
+        var drawX=cv.width/2+(rx*TILE)-(cxPx%TILE)+Math.floor(TILE/2);
+        /* En fait plus simple : */
+        var drawX2=(cTileX+rx-originTileX)*TILE+subOffX;
+        var drawY2=(cTileY+ry-originTileY)*TILE+subOffY;
+        var url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+zoom+'/'+ty+'/'+tx;
+        tileJobs.push(
+          fetch(url)
+          .then(function(r){if(!r.ok)throw new Error();return r.blob();})
+          .then(function(blob){
+            return new Promise(function(res){
+              var img=new Image();
+              var objUrl=URL.createObjectURL(blob);
+              img.onload=function(){
+                ctx.drawImage(img,drawX2,drawY2,TILE,TILE);
+                URL.revokeObjectURL(objUrl);
+                res();
+              };
+              img.onerror=function(){URL.revokeObjectURL(objUrl);res();};
+              img.src=objUrl;
+            });
+          })
+          .catch(function(){return Promise.resolve();})
+        );
+      })(rx,ry);
+    }
+  }
+  await Promise.all(tileJobs);
+
+  /* ── Dessiner les marqueurs numérotés ── */
+  geoPhotos.forEach(function(ph){
+    var num=allPhotos.indexOf(ph)+1;
+    var pxX=(lon2px(ph.lon,zoom)-originTileX*TILE)+subOffX;
+    var pxY=(lat2px(ph.lat,zoom)-originTileY*TILE)+subOffY;
+    var r=18;
+    /* Ombre portée */
+    ctx.shadowColor='rgba(0,0,0,0.6)';
+    ctx.shadowBlur=6;
+    ctx.shadowOffsetX=1;ctx.shadowOffsetY=2;
+    /* Cercle */
+    ctx.beginPath();ctx.arc(pxX,pxY,r,0,2*Math.PI);
+    ctx.fillStyle='#E85D04';ctx.fill();
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();
+    /* Numéro */
+    ctx.shadowColor='transparent';ctx.shadowBlur=0;
+    ctx.fillStyle='#ffffff';
+    ctx.font='bold '+Math.round(r*1.1)+'px Arial';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(String(num),pxX,pxY+1);
+  });
+
+  /* ── Recadrer au format final W×H centré ── */
+  var finalCv=document.createElement('canvas');
+  finalCv.width=W;finalCv.height=H;
+  var fctx=finalCv.getContext('2d');
+  var cropX=Math.round((cv.width-W)/2);
+  var cropY=Math.round((cv.height-H)/2);
+  fctx.drawImage(cv,cropX,cropY,W,H,0,0,W,H);
+
+  /* ── PNG → Uint8Array ── */
+  return new Promise(function(resolve,reject){
+    finalCv.toBlob(function(blob){
+      if(!blob){reject(new Error('toBlob failed'));return;}
+      var fr=new FileReader();
+      fr.onload=function(){resolve(new Uint8Array(fr.result));};
+      fr.onerror=reject;
+      fr.readAsArrayBuffer(blob);
+    },'image/png');
+  });
+}
+
+function mkC(txt,hd,w){
+  var D=window.docx;
+  return new D.TableCell({width:{size:parseInt(w),type:D.WidthType.PERCENTAGE},
+    shading:hd?{fill:'1565C0',type:D.ShadingType.CLEAR}:undefined,
+    margins:{top:50,bottom:50,left:75,right:75},
+    children:[new D.Paragraph({children:[new D.TextRun({text:String(txt||''),bold:!!hd,color:hd?'FFFFFF':'222222',size:hd?16:15})]})]});
+}
+function b64b(b64){var bin=atob(b64),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;}
+function eh(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ── TOAST / MODAL ── */
+function toast(m){var el=document.getElementById('toast');el.textContent=m;el.classList.add('on');clearTimeout(_tt);_tt=setTimeout(function(){el.classList.remove('on');},2800);}
+function openModal(ti,tx,cb){document.getElementById('mTi').textContent=ti;document.getElementById('mTx').textContent=tx;_mcb=cb;document.getElementById('modal').classList.add('on');}
+function closeModal(){document.getElementById('modal').classList.remove('on');_mcb=null;}
+document.getElementById('mconf').onclick=function(){closeModal();if(_mcb){_mcb();_mcb=null;}};
+document.getElementById('modal').onclick=function(e){if(e.target===this)closeModal();};
+
+/* ── INIT ── */
+renderProjects();
+</script>
+</body>
+</html>
